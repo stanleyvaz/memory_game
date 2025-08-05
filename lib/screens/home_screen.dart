@@ -14,14 +14,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int currentLevel = 1;
-  int currentScore = 0;
+  int bestScore = 0;
   bool isPremium = false;
+  bool soundEnabled = true;
   
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
   
-  // Emojis para preview das cartas
-  final List<String> previewEmojis = ['💎', '⭐', '🔥', '❤️', '🎯', '🚀'];
+  late AnimationController _floatingController;
+  late Animation<double> _floatingAnimation;
 
   @override
   void initState() {
@@ -33,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _initAnimations() {
     _pulseController = AnimationController(
-      duration: const Duration(seconds: 2),
+      duration: const Duration(seconds: 3),
       vsync: this,
     )..repeat(reverse: true);
 
@@ -42,6 +43,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       end: 1.05,
     ).animate(CurvedAnimation(
       parent: _pulseController,
+      curve: Curves.easeInOut,
+    ));
+
+    _floatingController = AnimationController(
+      duration: const Duration(seconds: 4),
+      vsync: this,
+    )..repeat(reverse: true);
+
+    _floatingAnimation = Tween<double>(
+      begin: -10,
+      end: 10,
+    ).animate(CurvedAnimation(
+      parent: _floatingController,
       curve: Curves.easeInOut,
     ));
   }
@@ -56,17 +70,92 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _loadGameData() async {
     final prefs = await SharedPreferences.getInstance();
     final premium = await PurchaseService.instance.isPremiumUnlocked();
+    final sound = await AudioService.instance.soundEnabled;
     
     setState(() {
       currentLevel = prefs.getInt('current_level') ?? 1;
-      currentScore = prefs.getInt('best_score') ?? 0;
+      bestScore = prefs.getInt('best_score') ?? 0;
       isPremium = premium;
+      soundEnabled = sound;
     });
+  }
+
+  void _toggleSound() async {
+    await AudioService.instance.toggleSound();
+    setState(() {
+      soundEnabled = !soundEnabled;
+    });
+    AudioService.instance.playClickSound();
+  }
+
+  void _showSettings() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E2328),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Configurações',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: Icon(
+                soundEnabled ? Icons.volume_up : Icons.volume_off,
+                color: Colors.white,
+              ),
+              title: const Text(
+                'Sons',
+                style: TextStyle(color: Colors.white),
+              ),
+              trailing: Switch(
+                value: soundEnabled,
+                onChanged: (value) {
+                  _toggleSound();
+                  Navigator.pop(context);
+                },
+                activeColor: const Color(0xFF4CAF50),
+              ),
+            ),
+            if (!isPremium)
+              ListTile(
+                leading: const Icon(Icons.star, color: Colors.amber),
+                title: const Text(
+                  'Remover Anúncios',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  PurchaseService.instance.getPremiumPrice(),
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final success = await PurchaseService.instance.purchasePremium();
+                  if (success) {
+                    _loadGameData();
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
+    _floatingController.dispose();
     super.dispose();
   }
 
@@ -79,9 +168,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFF6A1B9A), // Roxo escuro
-              Color(0xFF8E24AA), // Roxo médio
-              Color(0xFFAB47BC), // Roxo claro
+              Color(0xFF0F1419), // Fundo escuro como nos assets
+              Color(0xFF1A237E), // Azul escuro
+              Color(0xFF3F51B5), // Azul médio
             ],
           ),
         ),
@@ -95,10 +184,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _buildGameGrid(),
+                      const SizedBox(height: 8),
+                      _buildGamePreview(),
                       const SizedBox(height: 40),
-                      _buildStartButton(),
+                      _buildPlayButton(),
                       const SizedBox(height: 20),
+                      _buildSecondaryButtons(),
                     ],
                   ),
                 ),
@@ -120,13 +211,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Memory Game',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  const Text(
+                    '🧠 Jogo da Memória',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
               Text(
                 'Nível $currentLevel',
@@ -137,38 +232,67 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ],
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                const Text(
-                  'Score: ',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 16,
-                  ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(15),
                 ),
-                Text(
-                  '$currentScore',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.star, color: Colors.amber, size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$bestScore',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              IconButton(
+                onPressed: _showSettings,
+                icon: const Icon(Icons.settings, color: Colors.white),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildGameGrid() {
+  Widget _buildTitle() {
+    return AnimatedBuilder(
+      animation: _floatingAnimation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _floatingAnimation.value),
+          child: Column(
+            children: [
+              Container(
+                height: 2,
+                width: 100,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Colors.transparent, Colors.white54, Colors.transparent],
+                  ),
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGamePreview() {
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
@@ -179,15 +303,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: AspectRatio(
               aspectRatio: 1,
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.2),
+                    width: 1,
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
+                      color: const Color(0xFF1A237E).withOpacity(0.3),
+                      blurRadius: 30,
+                      offset: const Offset(0, 15),
                     ),
                   ],
                 ),
@@ -195,14 +323,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
+                    crossAxisCount: 4,
                     childAspectRatio: 1,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
                   ),
-                  itemCount: 9,
+                  itemCount: 16,
                   itemBuilder: (context, index) {
-                    return _buildGameCard(index);
+                    return _buildPreviewCard(index);
                   },
                 ),
               ),
@@ -213,32 +341,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildGameCard(int index) {
-    // Algumas cartas mostram emoji, outras ficam viradas
-    final showEmoji = [0, 2, 6, 8].contains(index);
-    final emoji = showEmoji ? previewEmojis[index % previewEmojis.length] : '';
+  Widget _buildPreviewCard(int index) {
+    // Mostrar alguns emojis e deixar outros como cartas viradas
+    final showEmoji = [0, 3, 5, 6, 9, 10, 12, 15].contains(index);
+    final emojis = ['🤔', '😊', '🚀', '❤️', '🤔', '🎯', '🚀', '😊'];
+    final emoji = showEmoji ? emojis[index % emojis.length] : '';
     
-    return Container(
+    return AnimatedContainer(
+      duration: Duration(milliseconds: 500 + (index * 50)),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: showEmoji 
               ? [
-                  const Color(0xFF4CAF50), // Verde claro
-                  const Color(0xFF388E3C), // Verde escuro
+                  const Color(0xFF4CAF50), // Verde para cartas reveladas
+                  const Color(0xFF388E3C),
                 ]
               : [
-                  const Color(0xFFFF7043), // Laranja claro
-                  const Color(0xFFE64A19), // Laranja escuro
+                  const Color(0xFF3F51B5), // Azul para cartas viradas
+                  const Color(0xFF1A237E),
                 ],
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.2),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -246,11 +376,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         child: showEmoji
             ? Text(
                 emoji,
-                style: const TextStyle(fontSize: 32),
+                style: const TextStyle(fontSize: 24),
               )
             : Container(
-                width: 40,
-                height: 40,
+                width: 20,
+                height: 20,
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.3),
                   shape: BoxShape.circle,
@@ -258,14 +388,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 child: const Icon(
                   Icons.help_outline,
                   color: Colors.white,
-                  size: 24,
+                  size: 16,
                 ),
               ),
       ),
     );
   }
 
-  Widget _buildStartButton() {
+  Widget _buildPlayButton() {
     return GestureDetector(
       onTap: () {
         AudioService.instance.playClickSound();
@@ -277,13 +407,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               isFreeMode: false,
             ),
           ),
-        );
+        ).then((_) => _loadGameData()); // Recarrega dados quando volta
       },
       child: AnimatedBuilder(
         animation: _pulseAnimation,
         builder: (context, child) {
           return Transform.scale(
-            scale: 1.0 + (_pulseAnimation.value - 1.0) * 0.5,
+            scale: 1.0 + (_pulseAnimation.value - 1.0) * 0.3,
             child: Container(
               width: double.infinity,
               height: 60,
@@ -308,7 +438,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
               child: const Center(
                 child: Text(
-                  'JOGAR',
+                  '🎮 JOGAR AGORA',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -320,6 +450,61 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSecondaryButtons() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _buildSecondaryButton(
+          '🔄 Modo Livre',
+          () {
+            AudioService.instance.playClickSound();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const GameScreen(
+                  level: 1,
+                  isFreeMode: true,
+                ),
+              ),
+            );
+          },
+        ),
+        _buildSecondaryButton(
+          '📊 Nível $currentLevel',
+          () {
+            AudioService.instance.playClickSound();
+            // Pode abrir uma tela de seleção de níveis no futuro
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSecondaryButton(String text, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.3),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.2),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ),
     );
   }

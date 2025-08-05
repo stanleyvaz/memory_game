@@ -36,9 +36,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   Timer? adTimer;
   late AnimationController _celebrationController;
   late Animation<double> _celebrationAnimation;
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
 
   final List<String> gameEmojis = [
-    '🎯', '⭐', '💎', '🔥', '❤️', '🚀', '🎵', '⚡', 
+    '🤔', '😊', '🚀', '❤️', '🎯', '⭐', '💎', '🔥', 
     '🌟', '💫', '🎪', '🎨', '🎭', '🏆', '🦄', '🌈',
     '🎁', '🎈', '🎉', '🎊', '🎀', '💝', '🌺', '🌸',
     '🌻', '🌷', '🌹', '🦋', '🐝', '🌞', '🍀', '🎶'
@@ -51,6 +53,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     _startTimers();
     _initAnimations();
     _checkPremiumStatus();
+    
+    print('🎮 Game starting - playing start sound');
+    // Som de início do jogo
+    AudioService.instance.playGameStartSound();
   }
 
   void _checkPremiumStatus() async {
@@ -71,6 +77,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     ).animate(CurvedAnimation(
       parent: _celebrationController,
       curve: Curves.elasticOut,
+    ));
+
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    );
+    _pulseAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.1,
+    ).animate(CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
     ));
   }
 
@@ -128,7 +146,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     });
 
     if (!isPremium) {
-      adTimer = Timer.periodic(const Duration(minutes: 3), (timer) {
+      adTimer = Timer.periodic(const Duration(minutes: 2), (timer) {
         AdService.instance.showInterstitialAd();
       });
     }
@@ -140,6 +158,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final card = cards.firstWhere((c) => c.id == cardId);
     if (card.isFlipped || card.isMatched) return;
 
+    print('🎯 Card $cardId tapped - playing flip sound');
+    // Som de virar carta
     AudioService.instance.playFlipSound();
     
     setState(() {
@@ -166,7 +186,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           card2.isMatched = true;
           matches++;
           
+          print('✅ Match found - playing match sound');
+          // Som de match + animação
           AudioService.instance.playMatchSound();
+          _pulseController.forward().then((_) => _pulseController.reverse());
           
           if (!widget.isFreeMode) {
             score += (widget.level * 10) + (100 - timeElapsed);
@@ -178,6 +201,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         } else {
           card1.isFlipped = false;
           card2.isFlipped = false;
+          print('❌ No match - playing mismatch sound');
           AudioService.instance.playMismatchSound();
         }
 
@@ -192,7 +216,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     adTimer?.cancel();
     
     _celebrationController.forward();
-    AudioService.instance.playVictorySound();
+    
+    // Som especial para jogo perfeito (sem erros)
+    if (moves == totalPairs) {
+      AudioService.instance.playPerfectGameSound();
+    } else {
+      AudioService.instance.playVictorySound();
+    }
     
     _saveProgress();
     
@@ -212,6 +242,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       
       if (widget.level >= (prefs.getInt('current_level') ?? 1)) {
         await prefs.setInt('current_level', widget.level + 1);
+        // Som de subir de nível
+        if (widget.level + 1 > (prefs.getInt('current_level') ?? 1)) {
+          AudioService.instance.playLevelUpSound();
+        }
       }
     }
   }
@@ -221,14 +255,15 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF6A1B9A),
+        backgroundColor: const Color(0xFF1E2328),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             const Text('🏆', style: TextStyle(fontSize: 32)),
             const SizedBox(width: 8),
-            const Text(
-              'Parabéns!',
-              style: TextStyle(
+            Text(
+              moves == totalPairs ? 'Perfeito!' : 'Parabéns!',
+              style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
@@ -260,6 +295,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   _buildStatRow('Tempo:', '${timeElapsed}s'),
                   if (!widget.isFreeMode)
                     _buildStatRow('Score:', '$score'),
+                  if (moves == totalPairs)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        '✨ Jogo Perfeito! ✨',
+                        style: TextStyle(
+                          color: Colors.amber,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -268,6 +315,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         actions: [
           TextButton(
             onPressed: () {
+              AudioService.instance.playButtonSound();
               Navigator.pop(context);
               Navigator.pop(context);
             },
@@ -278,6 +326,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           ),
           TextButton(
             onPressed: () {
+              AudioService.instance.playButtonSound();
               Navigator.pop(context);
               _resetGame();
             },
@@ -289,6 +338,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           if (!widget.isFreeMode && widget.level < 50)
             TextButton(
               onPressed: () {
+                AudioService.instance.playButtonSound();
                 Navigator.pop(context);
                 Navigator.pushReplacement(
                   context,
@@ -344,6 +394,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     adTimer?.cancel();
     _startTimers();
     _celebrationController.reset();
+    _pulseController.reset();
+    
+    // Som de reiniciar
+    AudioService.instance.playGameStartSound();
   }
 
   @override
@@ -351,6 +405,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     gameTimer?.cancel();
     adTimer?.cancel();
     _celebrationController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -365,9 +420,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFF6A1B9A),
-              Color(0xFF8E24AA),
-              Color(0xFFAB47BC),
+              Color(0xFF0F1419), // Fundo escuro
+              Color(0xFF1A237E), // Azul escuro
+              Color(0xFF3F51B5), // Azul médio
             ],
           ),
         ),
@@ -379,20 +434,28 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: GridView.builder(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: gridSize,
-                      childAspectRatio: 1,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
-                    itemCount: cards.length,
-                    itemBuilder: (context, index) {
-                      return GameCardWidget(
-                        key: ValueKey(cards[index].id),
-                        card: cards[index],
-                        onTap: () => _onCardTapped(cards[index].id),
-                        celebrationAnimation: _celebrationAnimation,
+                  child: AnimatedBuilder(
+                    animation: _pulseAnimation,
+                    builder: (context, child) {
+                      return Transform.scale(
+                        scale: _pulseAnimation.value,
+                        child: GridView.builder(
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: gridSize,
+                            childAspectRatio: 1,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          ),
+                          itemCount: cards.length,
+                          itemBuilder: (context, index) {
+                            return GameCardWidget(
+                              key: ValueKey(cards[index].id),
+                              card: cards[index],
+                              onTap: () => _onCardTapped(cards[index].id),
+                              celebrationAnimation: _celebrationAnimation,
+                            );
+                          },
+                        ),
                       );
                     },
                   ),
@@ -412,15 +475,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       child: Row(
         children: [
           IconButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () {
+              AudioService.instance.playButtonSound();
+              Navigator.pop(context);
+            },
             icon: const Icon(Icons.arrow_back, color: Colors.white),
           ),
           Expanded(
             child: Center(
               child: Text(
                 widget.isFreeMode 
-                    ? 'Modo Livre'
-                    : 'Nível ${widget.level}',
+                    ? '❤️ Modo Livre'
+                    : '🎯 Nível ${widget.level}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -430,7 +496,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             ),
           ),
           IconButton(
-            onPressed: _resetGame,
+            onPressed: () {
+              AudioService.instance.playButtonSound();
+              _resetGame();
+            },
             icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Reiniciar',
           ),
@@ -442,43 +511,54 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   Widget _buildGameStats() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12), // Reduzido de 16 para 12
       decoration: BoxDecoration(
         color: Colors.black.withOpacity(0.3),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.2),
+          width: 1,
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStatColumn('Movimentos', '$moves'),
-          _buildStatColumn('Tempo', '${timeElapsed}s'),
+          _buildStatColumn('Movimentos', '$moves', Icons.touch_app),
+          _buildStatColumn('Tempo', '${timeElapsed}s', Icons.timer),
           if (!widget.isFreeMode)
-            _buildStatColumn('Score', '$score'),
-          _buildStatColumn('Pares', '$matches/$totalPairs'),
+            _buildStatColumn('Score', '$score', Icons.star),
+          _buildStatColumn('Pares', '$matches/$totalPairs', Icons.favorite),
         ],
       ),
     );
   }
 
-  Widget _buildStatColumn(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+  Widget _buildStatColumn(String label, String value, IconData icon) {
+    return Flexible( // Adicionado Flexible para evitar overflow
+      child: Column(
+        mainAxisSize: MainAxisSize.min, // Adicionado para reduzir altura
+        children: [
+          Icon(icon, color: Colors.white70, size: 14), // Reduzido de 16 para 14
+          const SizedBox(height: 2), // Reduzido de 4 para 2
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16, // Reduzido de 18 para 16
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 10, // Reduzido de 12 para 10
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

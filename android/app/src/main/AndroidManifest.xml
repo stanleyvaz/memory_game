@@ -5,10 +5,13 @@
     <uses-permission android:name="com.android.vending.BILLING" />
 
     <application
-        android:label="Jogo de Memória"
+        android:label="Jogo da Memória"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/launcher_icon"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true">
         
+        <!-- SEU ID REAL DO ADMOB CONFIGURADO -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-4122012958686248~1202284846"/>
@@ -20,7 +23,8 @@
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize"
+            android:screenOrientation="portrait">
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
@@ -30,8 +34,20 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        
+        <!-- Configurações do AdMob -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        
+        <!-- Configuração para otimização de memória -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true"/>
+            
+        <!-- Configuração para ads de teste (remover em produção) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true"/>
     </application>
 </manifest>

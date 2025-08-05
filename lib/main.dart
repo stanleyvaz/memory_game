@@ -29,15 +29,22 @@ class MemoryGameApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Memory Game',
+      title: 'Jogo da Memória',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        // Cores baseadas nos assets das imagens (azul escuro/roxo)
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6A1B9A),
+          seedColor: const Color(0xFF1A237E), // Azul escuro similar aos assets
           brightness: Brightness.dark,
+          primary: const Color(0xFF1A237E),
+          secondary: const Color(0xFF3F51B5),
+          tertiary: const Color(0xFF5C6BC0),
+          surface: const Color(0xFF0F1419), // Fundo mais escuro
+          background: const Color(0xFF0F1419),
         ),
         useMaterial3: true,
         fontFamily: 'Roboto',
+        scaffoldBackgroundColor: const Color(0xFF0F1419), // Fundo escuro consistente
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -61,6 +68,7 @@ class MemoryGameApp extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
+          color: const Color(0xFF1E2328), // Cor dos cards mais escura
         ),
       ),
       home: const HomeScreen(),

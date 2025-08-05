@@ -17,6 +17,8 @@ class AudioService {
     final prefs = await SharedPreferences.getInstance();
     _soundEnabled = prefs.getBool('sound_enabled') ?? true;
     _isInitialized = true;
+    
+    print('🔊 AudioService initialized - Sound enabled: $_soundEnabled');
   }
 
   Future<void> toggleSound() async {
@@ -31,185 +33,108 @@ class AudioService {
     await prefs.setBool('sound_enabled', enabled);
   }
 
-  // Sons do jogo usando SystemSound (não requer arquivos de áudio)
+  // Sons básicos usando apenas SystemSound e HapticFeedback
   Future<void> playClickSound() async {
     if (!_soundEnabled) return;
+    print('🔊 Playing click sound');
     SystemSound.play(SystemSoundType.click);
+    HapticFeedback.lightImpact();
   }
 
   Future<void> playFlipSound() async {
     if (!_soundEnabled) return;
-    // Som sutil para virar carta
+    print('🔊 Playing flip sound');
     HapticFeedback.lightImpact();
   }
 
   Future<void> playMatchSound() async {
     if (!_soundEnabled) return;
-    // Som de sucesso para match
+    print('🔊 Playing match sound');
     HapticFeedback.mediumImpact();
     SystemSound.play(SystemSoundType.click);
   }
 
   Future<void> playMismatchSound() async {
     if (!_soundEnabled) return;
-    // Som de erro para não-match
+    print('🔊 Playing mismatch sound');
     HapticFeedback.heavyImpact();
   }
 
   Future<void> playVictorySound() async {
     if (!_soundEnabled) return;
-    // Som de vitória
+    print('🔊 Playing victory sound');
+    
+    // Sequência de vitória
     HapticFeedback.heavyImpact();
     await Future.delayed(const Duration(milliseconds: 100));
     HapticFeedback.mediumImpact();
     await Future.delayed(const Duration(milliseconds: 100));
     HapticFeedback.lightImpact();
+    SystemSound.play(SystemSoundType.click);
   }
 
   Future<void> playLevelUpSound() async {
     if (!_soundEnabled) return;
+    print('🔊 Playing level up sound');
+    
     // Som de subir de nível
     for (int i = 0; i < 3; i++) {
       HapticFeedback.mediumImpact();
       await Future.delayed(const Duration(milliseconds: 150));
     }
+    SystemSound.play(SystemSoundType.click);
   }
 
   Future<void> playButtonSound() async {
     if (!_soundEnabled) return;
+    print('🔊 Playing button sound');
     SystemSound.play(SystemSoundType.click);
-    HapticFeedback.lightImpact();
+    HapticFeedback.selectionClick();
   }
 
   Future<void> playErrorSound() async {
     if (!_soundEnabled) return;
+    print('🔊 Playing error sound');
     HapticFeedback.heavyImpact();
   }
 
   Future<void> playSuccessSound() async {
     if (!_soundEnabled) return;
+    print('🔊 Playing success sound');
     HapticFeedback.mediumImpact();
     SystemSound.play(SystemSoundType.click);
   }
 
-  // Método para tocar feedback háptico baseado no tipo
-  Future<void> playHapticFeedback(HapticFeedbackType type) async {
-    if (!_soundEnabled) return;
-    
-    switch (type) {
-      case HapticFeedbackType.light:
-        HapticFeedback.lightImpact();
-        break;
-      case HapticFeedbackType.medium:
-        HapticFeedback.mediumImpact();
-        break;
-      case HapticFeedbackType.heavy:
-        HapticFeedback.heavyImpact();
-        break;
-      case HapticFeedbackType.selection:
-        HapticFeedback.selectionClick();
-        break;
-    }
-  }
-
-  // Método para criar sequência de sons personalizados
-  Future<void> playCustomSequence(List<AudioEvent> events) async {
-    if (!_soundEnabled) return;
-    
-    for (final event in events) {
-      switch (event.type) {
-        case AudioEventType.haptic:
-          await playHapticFeedback(event.hapticType!);
-          break;
-        case AudioEventType.system:
-          SystemSound.play(event.systemSound!);
-          break;
-        case AudioEventType.delay:
-          // Apenas aguardar
-          break;
-      }
-      
-      if (event.delay > 0) {
-        await Future.delayed(Duration(milliseconds: event.delay));
-      }
-    }
-  }
-
-  // Sons pré-definidos para diferentes situações do jogo
+  // Som de início do jogo
   Future<void> playGameStartSound() async {
-    await playCustomSequence([
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.light,
-        delay: 0,
-      ),
-      AudioEvent(
-        type: AudioEventType.system,
-        systemSound: SystemSoundType.click,
-        delay: 100,
-      ),
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.medium,
-        delay: 200,
-      ),
-    ]);
+    if (!_soundEnabled) return;
+    print('🔊 Playing game start sound');
+    
+    HapticFeedback.lightImpact();
+    await Future.delayed(const Duration(milliseconds: 200));
+    HapticFeedback.mediumImpact();
+    SystemSound.play(SystemSoundType.click);
   }
 
+  // Som especial para jogo perfeito
   Future<void> playPerfectGameSound() async {
-    await playCustomSequence([
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.heavy,
-        delay: 0,
-      ),
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.medium,
-        delay: 200,
-      ),
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.light,
-        delay: 200,
-      ),
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.medium,
-        delay: 200,
-      ),
-      AudioEvent(
-        type: AudioEventType.haptic,
-        hapticType: HapticFeedbackType.heavy,
-        delay: 200,
-      ),
-    ]);
+    if (!_soundEnabled) return;
+    print('🔊 Playing perfect game sound');
+    
+    // Sequência especial para jogo perfeito
+    HapticFeedback.heavyImpact();
+    await Future.delayed(const Duration(milliseconds: 100));
+    HapticFeedback.mediumImpact();
+    await Future.delayed(const Duration(milliseconds: 100));
+    HapticFeedback.lightImpact();
+    await Future.delayed(const Duration(milliseconds: 100));
+    HapticFeedback.mediumImpact();
+    await Future.delayed(const Duration(milliseconds: 100));
+    HapticFeedback.heavyImpact();
+    SystemSound.play(SystemSoundType.click);
   }
-}
 
-enum HapticFeedbackType {
-  light,
-  medium,
-  heavy,
-  selection,
-}
-
-enum AudioEventType {
-  haptic,
-  system,
-  delay,
-}
-
-class AudioEvent {
-  final AudioEventType type;
-  final HapticFeedbackType? hapticType;
-  final SystemSoundType? systemSound;
-  final int delay;
-
-  AudioEvent({
-    required this.type,
-    this.hapticType,
-    this.systemSound,
-    this.delay = 0,
-  });
+  void dispose() {
+    // Nada para fazer - usando apenas sons do sistema
+  }
 }
